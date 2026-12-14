@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-alny}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-alny}
+      TZ: Asia/Almaty
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5440}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN}
+      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-alny}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-alny}
+      SEND_AT: ${SEND_AT:-2026-12-31T23:59:00}
+      SEND_LEAD_SEC: ${SEND_LEAD_SEC:-20}
+      CLOSE_AT: ${CLOSE_AT:-2026-12-28T23:59:00}
+      MAX_PER_USER: ${MAX_PER_USER:-3}
+      TZ: Asia/Almaty
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pgdata:
